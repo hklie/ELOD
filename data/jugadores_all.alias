@@ -167,7 +167,7 @@ LuarBáez = LuarBaez
 YosvanyMontout = YosvaniMontout
 DiosbelSarduy = DiosbellSarduy
 AntonioCatalá = AntonioCatala
-JoséGonzález = JoseGonzalez
+JoséGonzález = JoseGonzalez, JoseGonzález
 AdrianBalajovski = AdrianBalajoski
 
 # 2025 Mundial Santiago de Chile (LASTNAME,Firstname format)
@@ -231,7 +231,7 @@ JohannaNossa = ;NOSSA,Johanna
 VíctorSanhueza = ;SANHUEZA,Víctor
 SocratisAlichanidis = ;ALICHANIDIS,Sokratis
 YolandaHackshaw = ;HACSHAW,Yolanda
-FernandoReySaravia = ;REYSARAVIA,Fernando
+FernandoReySaravia = FernandoSaravia; REYSARAVIA,Fernando
 
 # Cubascrabble Varadero 2025 - single name/surname entries
 HoracioMoavro = Horacio, Moavro
@@ -297,7 +297,7 @@ AgustínNoronha = AgustínNoroña
 VerónicaGiqueaux = VerónicaGigueaux, VeronicaGuiqueaux, VERONICAGIQUEAUX
 RicardoSayegh = RicardoSavegh; (F)RICARDOSAYEGH
 DeyaniraMarrero = DeyanuraMarrero, DeyanuraMarrera, DeyaniraMarrera, DoralisaMarrero, DEYANIRAMARRERO, MARRERO,Deyanira
-RhytaRipa = RhyTaripa; RhytaLipa; LipaRhyta; RilvaRaía; RHYTARIPA; (F)RHYTARIPA; RIPA,Rhyta; RIPA,RHYTA; LIPA,Rhyta; TARIPA,Rhy; TARIPA,RHY
+RhytaRipa = RytaRipa; RhyTaripa; RhytaLipa; LipaRhyta; RilvaRaía; RHYTARIPA; (F)RHYTARIPA; RIPA,Rhyta; RIPA,RHYTA; LIPA,Rhyta; TARIPA,Rhy; TARIPA,RHY
 FedericoMartinezGualco = FedericoMartínez, FedericoMartínezG
 ArmandoAgüero = ArmandoteAgüero
 

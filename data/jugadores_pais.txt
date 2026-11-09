@@ -251,3 +251,6 @@ GabrielGonzález = Chile
 # Europeo Montpellier 2026 - new players
 AudreyLellouche = Francia
 RamónSola = España
+MarcoMora = Costa Rica
+YamileThyme = Costa Rica
+RonaldoCastillo = Costa Rica
