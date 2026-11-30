@@ -78,3 +78,4 @@ SocratisAlichanidis = ALICHANIDIS, Sokratis
 FcoJavierGuerrero = GUERRERO, Francisco Javier
 AlejandroGonzálezRomero = GONZÁLEZ ROMERO, Alejandro
 EvelisBresán = BRESSÁN, Isvelis
+BrandonHazielSerranoMartínez = SERRANO MARTÍNEZ, Brandon Haziel

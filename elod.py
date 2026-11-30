@@ -219,12 +219,14 @@ try:
     from .mdb_reader import MdbReader, MdbReaderError
     from .html_reader import HtmlReader, HtmlReaderError
     from .image_reader import ImageReader, ImageReaderError
+    from .xlsx_reader import XlsxReader, XlsxReaderError, split_selector
 except ImportError:
     from player import Player
     from tournament import Tournament, TournamentError
     from elo_math import EloMath
     from mdb_reader import MdbReader, MdbReaderError
     from html_reader import HtmlReader, HtmlReaderError
+    from xlsx_reader import XlsxReader, XlsxReaderError, split_selector
     try:
         from image_reader import ImageReader, ImageReaderError
     except ImportError:
@@ -241,7 +243,8 @@ class TournamentData:
     """
 
     def __init__(self, name: str, players: List[str], display_name: Optional[str] = None,
-                 stopped_players: Optional[List[str]] = None):
+                 stopped_players: Optional[List[str]] = None,
+                 label: Optional[str] = None):
         """
         Initialize tournament data.
 
@@ -250,11 +253,14 @@ class TournamentData:
             players: List of player names in ranking order (1st place first) - full tournament players
             display_name: Human-readable tournament name (e.g., "Europeo Atenas 2022")
             stopped_players: List of player names who stopped early, ranked by their score at cutoff round
+            label: Optional game label within the event (e.g. "Copa Mundial P1"),
+                   used to name the progressive column for multi-category sources
         """
         self.name = name
         self.players = players
         self.display_name = display_name or name
         self.stopped_players = stopped_players or []
+        self.label = label
 
     @property
     def all_players(self) -> List[str]:
@@ -279,7 +285,7 @@ class Elod:
     """
 
     # Supported file extensions
-    SUPPORTED_EXTENSIONS = {'.txt', '.mdb', '.accdb', '.jpeg', '.jpg', '.png', '.html', '.htm'}
+    SUPPORTED_EXTENSIONS = {'.txt', '.mdb', '.accdb', '.jpeg', '.jpg', '.png', '.html', '.htm', '.xlsx'}
 
     def __init__(self, base_path: Optional[str] = None):
         """
@@ -400,7 +406,9 @@ class Elod:
             TournamentError: If .txt file cannot be read
             MdbReaderError: If .mdb file cannot be read
         """
-        file_path = self._resolve_path(filepath)
+        # Spreadsheet entries may carry a selector: 'file.xlsx | Etiqueta | game'
+        path_part, etiqueta, game = split_selector(filepath)
+        file_path = self._resolve_path(path_part)
         extension = file_path.suffix.lower()
 
         if extension not in self.SUPPORTED_EXTENSIONS:
@@ -409,7 +417,11 @@ class Elod:
                 f"Supported: {self.SUPPORTED_EXTENSIONS}"
             )
 
-        if extension in {'.mdb', '.accdb'}:
+        if extension == '.xlsx':
+            return self._load_from_xlsx(file_path, etiqueta, game, display_name)
+        elif etiqueta is not None:
+            raise ValueError(f"Selector '| {etiqueta} | {game}' is only valid for .xlsx files")
+        elif extension in {'.mdb', '.accdb'}:
             return self._load_from_mdb(file_path, display_name)
         elif extension in {'.html', '.htm'}:
             return self._load_from_html(file_path, display_name)
@@ -496,6 +508,32 @@ class Elod:
             players=players,
             display_name=display_name,
             stopped_players=stopped_players
+        )
+
+    def _load_from_xlsx(self, file_path: Path, etiqueta: Optional[str], game: Optional[str],
+                        display_name: Optional[str] = None) -> TournamentData:
+        """
+        Load one game of one category (Etiqueta) from a classification spreadsheet.
+
+        The manifest entry must select the game: 'file.xlsx | Etiqueta | game_number'.
+        """
+        if etiqueta is None:
+            raise ValueError(
+                f"{file_path.name}: spreadsheet entries need a selector, e.g. "
+                f"'{file_path.name} | Copa Mundial | 1'"
+            )
+        try:
+            reader = XlsxReader(str(file_path))
+            rankings = reader.get_rankings(etiqueta, game)
+            label = reader.label(etiqueta, game)
+        except XlsxReaderError as e:
+            raise ValueError(str(e))
+
+        return TournamentData(
+            name=f"{file_path.stem} {label}",
+            players=[r.name.replace(' ', '') for r in rankings],
+            display_name=display_name,
+            label=label,
         )
 
     def _load_from_image(self, file_path: Path, display_name: Optional[str] = None) -> TournamentData:
@@ -730,7 +768,7 @@ class Elod:
             ]
 
             if verbose:
-                file_type = Path(tournament_file).suffix.upper()
+                file_type = Path(split_selector(tournament_file)[0]).suffix.upper()
                 stopped_info = f" + {len(tournament_data.stopped_players)} R15" if tournament_data.stopped_players else ""
                 print(f"Processing [{file_type}]: {tournament_data.display_name} "
                       f"({len(tournament_data.players)} players{stopped_info})...")
@@ -834,6 +872,14 @@ def parse_manifest(manifest_path: str, base_path: Optional[str] = None) -> List[
             if not tournament_path:
                 continue
 
+            # Spreadsheet entries may carry a selector ('file.xlsx | Etiqueta | game');
+            # resolve only the path part and re-attach the selector afterwards.
+            selector = ''
+            if '|' in tournament_path:
+                tournament_path, selector = tournament_path.split('|', 1)
+                tournament_path = tournament_path.strip()
+                selector = ' | ' + ' | '.join(p.strip() for p in selector.split('|'))
+
             # Resolve path: try base_path first, then manifest directory
             resolved_path = None
             if base_path:
@@ -852,7 +898,7 @@ def parse_manifest(manifest_path: str, base_path: Optional[str] = None) -> List[
 
             # Use current display name or filename as fallback
             display_name = current_display_name or Path(tournament_path).stem
-            tournaments.append((resolved_path, display_name))
+            tournaments.append((resolved_path + selector, display_name))
 
     return tournaments
 

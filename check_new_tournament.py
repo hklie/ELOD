@@ -35,6 +35,7 @@ from generate_progressive import (
     ProgressiveElod, load_country_data, load_display_names,
 )
 from regenerate_all import find_year_manifests, parse_year_manifest
+from xlsx_reader import split_selector
 
 DATA = Path("data")
 ALIAS = DATA / "jugadores_all.alias"
@@ -60,8 +61,8 @@ def detect_new_files():
             line = line.strip()
             if "/" not in line:  # blank, comment, or date line (file lines are "YYYY/<file>")
                 continue
-            candidate = DATA / line  # line is "YYYY/<file>"
-            if candidate.name not in processed and candidate.exists():
+            candidate = DATA / line  # line is "YYYY/<file>" (may carry an .xlsx selector)
+            if candidate.name not in processed and (DATA / split_selector(line)[0]).exists():
                 new.append(candidate)
     return new
 

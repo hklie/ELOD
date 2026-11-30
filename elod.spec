@@ -24,6 +24,7 @@ a = Analysis(
         'mdb_reader',
         'html_reader',
         'image_reader',
+        'xlsx_reader',
     ],
     hookspath=[],
     hooksconfig={},

@@ -254,3 +254,7 @@ RamónSola = España
 MarcoMora = Costa Rica
 YamileThyme = Costa Rica
 RonaldoCastillo = Costa Rica
+SantiagoFlores = México
+BrandonHazielSerranoMartínez = México
+HermiloRobledo = México
+WilliamAraiza = México

@@ -222,7 +222,20 @@ class ProgressiveElod:
                 # For Mundial tournaments P1 and P2, separate Duplicada and Copa FILE
                 # P3 is only played by Duplicada players (Copa FILE stops at R15 of P2)
                 is_p1_or_p2 = file_idx <= 2
-                if is_mundial and stopped_players_set and is_p1_or_p2:
+                if tournament_data.label:
+                    # Multi-category source (e.g. .xlsx): one column per category game,
+                    # e.g. "Mundial ... 2026 Copa Mundial P1", "... Copa FILE P1"
+                    partida_name = f"{tournament_name} {tournament_data.label}"
+
+                    self.tournament_deltas[partida_name] = {}
+                    for name, player in elod.players.items():
+                        delta = player.elo - pre_partida_elo.get(name, DEFAULT_ELO)
+                        if abs(delta) > 0.001:
+                            self.tournament_deltas[partida_name][name] = delta
+
+                    self.tournament_participants[partida_name] = len(tournament_data.all_players)
+                    self.tournament_order.append(partida_name)
+                elif is_mundial and stopped_players_set and is_p1_or_p2:
                     # Generate column names for both modalities
                     dup_name = f"{tournament_name} Dup P{file_idx}"
                     copa_name = f"{tournament_name} Copa P{file_idx}"

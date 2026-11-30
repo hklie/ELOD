@@ -17,3 +17,13 @@ Duplicada_Andino_2026_2.txt
 26-06-2026 # Torneo Norcenca Costa Rica 2026
 Duplicada_Norcenca_2026_1.txt
 Duplicada_Norcenca_2026_2.txt
+15-11-2026 # Mundial Playa del Carmen México 2026
+# Un solo archivo .xlsx con todas las categorías: "archivo | Etiqueta | partida"
+# Copa FILE y Sub-21 juegan sus partidas 1 y 2 en las columnas P2 y P3.
+Duplicada_Mundial_2026_Clasificacion.xlsx | Copa Mundial | 1
+Duplicada_Mundial_2026_Clasificacion.xlsx | Copa Mundial | 2
+Duplicada_Mundial_2026_Clasificacion.xlsx | Copa FILE | 1
+Duplicada_Mundial_2026_Clasificacion.xlsx | Sub-21 | 1
+Duplicada_Mundial_2026_Clasificacion.xlsx | Copa Mundial | 3
+Duplicada_Mundial_2026_Clasificacion.xlsx | Copa FILE | 2
+Duplicada_Mundial_2026_Clasificacion.xlsx | Sub-21 | 2
