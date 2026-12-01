@@ -1,8 +1,8 @@
 # ELOD - Sistema de Rating ELO para Torneos de Scrabble Duplicada
 
-**Versión 1.1 — Marzo 2026**
+**Versión 1.2 — Noviembre 2026**
 
-ELOD es un calculador de ratings diseñado para **torneos de Scrabble Duplicada** organizados bajo el marco de FILE (Federación Internacional de Léxico en Español). Procesa resultados de torneos desde archivos de texto, bases de datos Microsoft Access e imágenes, y calcula y hace seguimiento de los ratings ELO de los jugadores a lo largo del tiempo.
+ELOD es un calculador de ratings diseñado para **torneos de Scrabble Duplicada** organizados bajo el marco de FILE (Federación Internacional de Léxico en Español). Procesa resultados de torneos desde archivos de texto, bases de datos Microsoft Access, páginas HTML, hojas de cálculo Excel e imágenes, y calcula y hace seguimiento de los ratings ELO de los jugadores a lo largo del tiempo.
 
 ---
 
@@ -25,18 +25,19 @@ ELOD es un calculador de ratings diseñado para **torneos de Scrabble Duplicada*
 
 ELOD procesa resultados de torneos de múltiples eventos a lo largo de varios años, comparando cada par de jugadores por su posición en el ranking y calculando cambios en el rating ELO basados en factores K ajustados por experiencia. Produce archivos CSV de ranking por torneo y un libro Excel consolidado que muestra la progresión de cada jugador.
 
-Los ratings ELOD correspondientes a jugadores de la **Copa FILE** se calculan automáticamente a partir de cada partida mundial de duplicada.
+Los ratings ELOD correspondientes a jugadores de la **Copa FILE** se calculan automáticamente a partir de cada partida mundial de duplicada. Desde el Mundial 2026 (Playa del Carmen, México), los resultados también pueden leerse de una única hoja de clasificación en la que cada categoría (Copa Mundial, Copa FILE, Sub-21) se evalúa como un grupo de jugadores independiente.
 
 ### Características Principales
 
 - Cálculo de ratings ELO a partir de rankings de torneos
-- Soporte para formatos `.txt`, `.mdb`, `.accdb`, `.html`/`.htm` e imágenes (`.jpeg`, `.png`)
+- Soporte para formatos `.txt`, `.mdb`, `.accdb`, `.html`/`.htm`, `.xlsx` (hojas multi-categoría) e imágenes (`.jpeg`, `.png`)
 - Factor K basado en experiencia: mayor ajuste para jugadores nuevos
 - Sistema de alias de nombres para unificar variaciones de ortografía y acentos
 - Exclusión de jugadores fallecidos del ranking final
 - Seguimiento progresivo: libro Excel con deltas ELO por torneo
 - Sistema de manifiestos para organizar torneos cronológicamente
 - Auto-inicialización de nuevos jugadores con un rating por defecto configurable
+- Control de calidad previo (`check_new_tournament.py`) que detecta alias faltantes, duplicados y jugadores nuevos antes de actualizar los ratings
 
 ---
 
@@ -54,6 +55,7 @@ Contienen los resultados del torneo — nombres de jugadores ordenados por clasi
 | Access DB | `.mdb`, `.accdb` | Base de datos Microsoft Access generada por **DupMaster** (el programa utilizado para gestionar torneos de Duplicada), con tablas `Jugadores` y `Relaciones`. |
 | HTML | `.html`, `.htm` | Página HTML de clasificación exportada por **DupMaster** (ej., `Clasificacion.html`). No requiere dependencias externas. |
 | Imagen | `.jpeg`, `.png` | Resultados escaneados (procesados vía OCR; un archivo `.txt` con el mismo nombre tiene prioridad) |
+| Hoja de cálculo | `.xlsx` | Hoja de clasificación multi-categoría (ej., Mundial) con columnas `Etiqueta`, `Jugador` y por partida `P1_Total`/`P1_Pct`, `P2_*`, ... Cada línea del manifiesto selecciona una partida de una categoría: `archivo.xlsx \| Etiqueta \| partida` (ver abajo). |
 
 **Ejemplo de archivo de texto** (`Europeo_2025.txt`):
 ```
@@ -94,6 +96,19 @@ archivo_torneo2.mdb
 2025/Duplicada Mundial 2 - 2025.accdb
 2025/Duplicada Mundial 3 - 2025.accdb
 ```
+
+**Entradas de hoja de cálculo (`.xlsx`)**: seleccionan una partida de una categoría (`Etiqueta`) con `archivo | Etiqueta | partida`. El número de partida cuenta solo las columnas `P*` donde esa categoría tiene resultados; por eso las partidas 1 y 2 de Copa FILE y Sub-21 se leen de `P2_*` y `P3_*`. Los jugadores se ordenan por `P*_Pct` (o `P*_Total`) y cada categoría se evalúa como un grupo independiente:
+
+```
+15-11-2026 # Mundial Playa del Carmen México 2026
+Duplicada_Mundial_2026_Clasificacion.xlsx | Copa Mundial | 1
+Duplicada_Mundial_2026_Clasificacion.xlsx | Copa Mundial | 2
+Duplicada_Mundial_2026_Clasificacion.xlsx | Copa FILE | 1
+Duplicada_Mundial_2026_Clasificacion.xlsx | Sub-21 | 1
+...
+```
+
+Para listar las categorías y partidas de una hoja: `python xlsx_reader.py archivo.xlsx [Etiqueta [partida]]`.
 
 Cada año también tiene su propio manifiesto en `data/AAAA/torneos_AAAA.manifiesto`. El script `regenerate_all.py` los combina en `data/torneos_all.manifiesto`.
 
@@ -156,6 +171,7 @@ Esta sección explica el flujo de trabajo paso a paso para incorporar resultados
 - Si tiene un **ranking en texto**, cree un archivo `.txt` con un nombre de jugador por línea en orden de clasificación final (1er lugar en la primera línea). Use CamelCase sin espacios (ej., `CarlosGarcia`, `XavierPiqué`).
 - Si tiene una **base de datos Microsoft Access** (`.mdb` o `.accdb`) generada por **DupMaster**, colóquela tal cual en la carpeta del año. DupMaster es el programa utilizado para gestionar torneos de Duplicada y exporta los resultados como bases de datos Access (así como páginas HTML de clasificación).
 - Si solo tiene una **foto/escaneo** de los resultados (`.jpeg` o `.png`), coloque la imagen en la carpeta del año. Para mejores resultados, cree también un archivo `.txt` con el mismo nombre base como transcripción manual (ELOD preferirá el `.txt` sobre el OCR).
+- Si tiene una **hoja de clasificación** (`.xlsx`) con una columna `Etiqueta` (categoría) y columnas por partida (`P1_Total`, `P1_Pct`, `P2_*`, ...), colóquela tal cual en la carpeta del año y agregue una línea al manifiesto por cada partida de cada categoría (ver las entradas de hoja de cálculo en la sección del manifiesto).
 
 ### Paso 2: Colocar el Archivo en la Carpeta del Año Correcto
 
@@ -338,7 +354,7 @@ python elod.py \
 |-----------|-------|-------------|
 | `--base-path` | `-b` | Directorio base para archivos de datos |
 | `--players-file` | `-p` | Archivo de ratings iniciales de jugadores (`.elod`) |
-| `--tournaments` | `-t` | Archivos de torneo a procesar (`.txt`, `.mdb`, `.accdb`) |
+| `--tournaments` | `-t` | Archivos de torneo a procesar (`.txt`, `.mdb`, `.accdb`, `.html`, `.xlsx \| Etiqueta \| partida`, imágenes) |
 | `--manifest` | `-m` | Archivo de manifiesto de torneos (alternativa a `--tournaments`) |
 | `--output` | `-o` | Directorio de salida para resultados |
 | `--auto-init` | `-a` | Auto-inicializar nuevos jugadores desde torneos |
@@ -417,8 +433,10 @@ elod/
 ├── mdb_reader.py            # Lector de bases de datos Microsoft Access
 ├── html_reader.py           # Lector de clasificaciones HTML de DupMaster
 ├── image_reader.py          # Procesamiento OCR de imágenes (opcional)
+├── xlsx_reader.py           # Lector de hojas de clasificación multi-categoría (.xlsx)
 ├── generate_progressive.py  # Genera el libro Excel
 ├── regenerate_all.py        # Combina manifiestos y regenera toda la salida
+├── check_new_tournament.py  # Control de calidad de torneos nuevos
 ├── test_elod.py             # Suite de pruebas
 ├── __init__.py              # Exportaciones del paquete
 ├── requirements.txt         # Dependencias de Python
@@ -435,10 +453,12 @@ elod/
 │   ├── 2023/                #   y manifiestos específicos por año
 │   ├── 2024/
 │   ├── 2025/
+│   ├── 2026/
 │   ├── torneos_all.manifiesto     # Manifiesto combinado (auto-generado)
 │   ├── jugadores_all.alias        # Alias de nombres de jugadores
 │   ├── jugadores_fallecidos.txt   # Lista de jugadores fallecidos
 │   ├── nombres_display.txt        # Nombres de visualización personalizados
+│   ├── jugadores_pais.txt         # Países de los jugadores
 │   └── FILE1.jpg                  # Logo de FILE para el encabezado Excel
 │
 ├── output/                  # Resultados generados
@@ -534,3 +554,4 @@ CONEXIÓN CON EL SOFTWARE O EL USO U OTRO TIPO DE ACCIONES EN EL SOFTWARE.
 |---------|-------|-------------|
 | 1.0 | Febrero 2026 | Lanzamiento público inicial |
 | 1.1 | Marzo 2026 | Encabezado Excel con título FILE, logo y fecha dinámica; columnas reordenadas; encabezados de torneo verticales; ELOD Actual resaltado en amarillo; nombres de torneos corregidos (Cuba Scrabble, Panamá, Castellón) |
+| 1.2 | Noviembre 2026 | Entrada `.xlsx` de hojas multi-categoría (una línea del manifiesto por partida de cada categoría: `archivo.xlsx \| Etiqueta \| partida`), columnas progresivas por partida de categoría, herramienta de control de torneos nuevos; temporada 2026: Austral Chile, Europeo Montpellier, Andino Cali, Norcenca Costa Rica, Mundial Playa del Carmen |
