@@ -179,6 +179,8 @@ class XlsxReader:
             total, pct = self._score(r, prefix)
             if total is None and pct is None:
                 continue
+            if (total or 0) == 0 and (pct or 0) == 0:
+                continue  # 0 points: did not show up, not rated
             name = str(r.get('Jugador') or '').strip()
             if not name:
                 continue

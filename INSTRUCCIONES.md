@@ -63,6 +63,7 @@ pdf = si                           # generar también una tabla en PDF
 ```
 
 - **Mismo método en todos los rankings:** todos los jugadores empiezan con 2075 y se actualizan torneo a torneo con la misma fórmula ELO.
+- **Los ausentes no se evalúan:** un jugador con 0 puntos en una partida no se presentó y queda fuera de esa partida (las fuentes de base de datos, HTML y hoja de cálculo se filtran automáticamente; en los resultados `.txt` no se deben incluir). Un jugador que figura en el grupo completo y en el de Copa FILE de la misma partida se evalúa una sola vez, con el resultado completo.
 - **Roster:** si un ranking lo define (una hoja con la columna `Jugador`), solo se evalúan esos jugadores. Los nombres se comparan sin acentos, mayúsculas ni espacios, y cualquier otro nombre en un archivo de resultados se ignora con un aviso. El roster también aporta los nombres a mostrar y las ubicaciones.
 - **Archivos de resultados:** conserve la imagen/archivo original como referencia, agregue un `.txt` solo con los jugadores del ranking en orden de clasificación y liste el `.txt` en el manifiesto del año. Las notas de la transcripción (jugadores excluidos, fechas aproximadas) van como comentarios `#` en el manifiesto.
 - **Agregar un ranking nuevo** (ej. Argentina o Venezuela): cree `data/argentina/` con un `ranking.cfg`, un roster opcional y carpetas por año, y ejecute `python regenerate_all.py`. No hace falta cambiar el código.

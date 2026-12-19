@@ -172,6 +172,12 @@ class MdbReader:
         stopped_players = []
 
         for player_id, rounds in scores.items():
+            # Entries with no points in any round did not play this game (e.g. a
+            # registration left in the file, or a Copa FILE player in game 3):
+            # they are neither full nor stopped players and must not be rated.
+            if not any(s for s, _ in rounds.values()):
+                continue
+
             # Check if all scores after cutoff_round are 0
             scores_after_cutoff = [
                 rounds.get(r, (0, 0))[0]  # Get the score (not accumulated)

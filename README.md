@@ -63,6 +63,7 @@ pdf = si                           # also produce a PDF table
 ```
 
 - **Same rating method in every ranking:** all players start at 2075 and are updated tournament by tournament with the same ELO formula.
+- **No-shows are not rated:** a player with 0 points in a game did not show up and is left out of that game (database, HTML and spreadsheet sources are filtered automatically; leave such players out of `.txt` results). A player listed in both the full and the Copa FILE group of the same game is rated only once, with the full result.
 - **Roster:** when a ranking defines one (a spreadsheet with a `Jugador` column), only those players are rated. Names are matched ignoring accents, case and spaces, and any other name in a result file is ignored with a warning. The roster also supplies the display names and locations.
 - **Result files:** keep the original image/file for reference, add a `.txt` with only the ranking's players in finishing order, and list the `.txt` in the year manifest. Notes about the transcription (excluded players, approximate dates) go as `#` comments in the manifest.
 - **Adding a new ranking** (e.g. Argentina or Venezuela): create `data/argentina/` with a `ranking.cfg`, an optional roster and year folders, then run `python regenerate_all.py`. No code changes are needed.

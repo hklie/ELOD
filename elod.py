@@ -700,9 +700,13 @@ class Elod:
         # Process full players (competed all rounds)
         self._process_player_group(tournament_data.players, tournament_data, players_updated)
 
-        # Process stopped players (stopped at R15) - they compete only among themselves
-        if tournament_data.stopped_players:
-            self._process_player_group(tournament_data.stopped_players, tournament_data, players_updated)
+        # Process stopped players (stopped at R15) - they compete only among themselves.
+        # A player listed in both groups (a duplicate entry of the same game, e.g. a
+        # Copa FILE copy) keeps only the full result so the game is not rated twice.
+        full = set(tournament_data.players)
+        stopped = [p for p in tournament_data.stopped_players if p not in full]
+        if len(stopped) >= 2:  # a single player has no opponents to be rated against
+            self._process_player_group(stopped, tournament_data, players_updated)
 
     def run(self, players_file: Optional[str],
             tournament_files: List[Union[str, Tuple[str, str]]],

@@ -311,6 +311,9 @@ class HtmlReader:
             if not name:
                 continue
             total = self._get_total_score(row)
+            # 0 points means the player did not show up: not rated
+            if total == 0:
+                continue
             result = HtmlPlayerResult(name=name, total_score=total)
 
             if self._detect_stopped(row):
