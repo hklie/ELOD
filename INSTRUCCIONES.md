@@ -1,6 +1,6 @@
 # ELOD - Sistema de Rating ELO para Torneos de Scrabble Duplicada
 
-**Versión 1.2 — Noviembre 2026**
+**Versión 1.3 — Diciembre 2026**
 
 ELOD es un calculador de ratings diseñado para **torneos de Scrabble Duplicada** organizados bajo el marco de FILE (Federación Internacional de Léxico en Español). Procesa resultados de torneos desde archivos de texto, bases de datos Microsoft Access, páginas HTML, hojas de cálculo Excel e imágenes, y calcula y hace seguimiento de los ratings ELO de los jugadores a lo largo del tiempo.
 
@@ -596,3 +596,4 @@ CONEXIÓN CON EL SOFTWARE O EL USO U OTRO TIPO DE ACCIONES EN EL SOFTWARE.
 | 1.0 | Febrero 2026 | Lanzamiento público inicial |
 | 1.1 | Marzo 2026 | Encabezado Excel con título FILE, logo y fecha dinámica; columnas reordenadas; encabezados de torneo verticales; ELOD Actual resaltado en amarillo; nombres de torneos corregidos (Cuba Scrabble, Panamá, Castellón) |
 | 1.2 | Noviembre 2026 | Entrada `.xlsx` de hojas multi-categoría (una línea del manifiesto por partida de cada categoría: `archivo.xlsx \| Etiqueta \| partida`), columnas progresivas por partida de categoría, herramienta de control de torneos nuevos; temporada 2026: Austral Chile, Europeo Montpellier, Andino Cali, Norcenca Costa Rica, Mundial Playa del Carmen |
+| 1.3 | Diciembre 2026 | Varios rankings independientes (una carpeta por ranking con `ranking.cfg` y roster opcional), tabla PDF de ratings actuales, nuevo ranking de Duplicada de Estados Unidos (San Antonio 2023, Fort Lauderdale 2024, Nueva York 2025, Saint Petersburg 2026), datos internacionales movidos a `data/internacional/` |
