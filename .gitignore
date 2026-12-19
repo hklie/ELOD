@@ -10,7 +10,7 @@ output/
 output.zip
 
 # Auto-generated combined manifest
-data/torneos_all.manifiesto
+data/*/torneos_all.manifiesto
 
 # Claude Code
 .claude/

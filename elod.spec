@@ -25,6 +25,8 @@ a = Analysis(
         'html_reader',
         'image_reader',
         'xlsx_reader',
+        'ranking',
+        'pdf_report',
     ],
     hookspath=[],
     hooksconfig={},

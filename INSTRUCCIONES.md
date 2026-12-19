@@ -9,15 +9,16 @@ ELOD es un calculador de ratings diseñado para **torneos de Scrabble Duplicada*
 ## Tabla de Contenidos
 
 1. [Descripción General](#descripción-general)
-2. [Archivos de Entrada](#archivos-de-entrada)
-3. [Cómo Agregar Resultados de Torneos](#cómo-agregar-resultados-de-torneos)
-4. [Cómo Ejecutar el Programa](#cómo-ejecutar-el-programa)
-5. [Resultados y Archivos de Salida](#resultados-y-archivos-de-salida)
-6. [Estructura del Proyecto](#estructura-del-proyecto)
-7. [Cálculo ELO](#cálculo-elo)
-8. [Licencia](#licencia)
-9. [Colaboradores](#colaboradores)
-10. [Historial de Versiones](#historial-de-versiones)
+2. [Rankings (Internacional, EE. UU., ...)](#rankings-internacional-ee-uu-)
+3. [Archivos de Entrada](#archivos-de-entrada)
+4. [Cómo Agregar Resultados de Torneos](#cómo-agregar-resultados-de-torneos)
+5. [Cómo Ejecutar el Programa](#cómo-ejecutar-el-programa)
+6. [Resultados y Archivos de Salida](#resultados-y-archivos-de-salida)
+7. [Estructura del Proyecto](#estructura-del-proyecto)
+8. [Cálculo ELO](#cálculo-elo)
+9. [Licencia](#licencia)
+10. [Colaboradores](#colaboradores)
+11. [Historial de Versiones](#historial-de-versiones)
 
 ---
 
@@ -41,9 +42,45 @@ Los ratings ELOD correspondientes a jugadores de la **Copa FILE** se calculan au
 
 ---
 
+## Rankings (Internacional, EE. UU., ...)
+
+ELOD puede mantener varios rankings independientes. Cada uno vive en su propia carpeta dentro de `data/` y genera sus propios resultados en `output/`:
+
+| Ranking | Carpeta de datos | Resultados |
+|---------|------------------|------------|
+| Internacional (FILE) | `data/internacional/` | `output/internacional/elod_progresivos.xlsx` |
+| Estados Unidos | `data/usa/` | `output/usa/elod_progresivos.xlsx`, `output/usa/elod_ranking.pdf` |
+
+Cada carpeta de ranking tiene la misma estructura (carpetas por año con `torneos_AAAA.manifiesto`, archivos opcionales de alias/países/nombres/fallecidos) más un `ranking.cfg`:
+
+```
+nombre = Estados Unidos
+titulo = Elo Duplicada - Ranking Estados Unidos
+roster = jugadores_usa.xlsx        # opcional: universo de jugadores del ranking
+columna_ubicacion = Club           # columna del roster que se muestra como ubicación
+columna_pais = Pais Origen         # columna del roster con el país de origen
+pdf = si                           # generar también una tabla en PDF
+```
+
+- **Mismo método en todos los rankings:** todos los jugadores empiezan con 2075 y se actualizan torneo a torneo con la misma fórmula ELO.
+- **Roster:** si un ranking lo define (una hoja con la columna `Jugador`), solo se evalúan esos jugadores. Los nombres se comparan sin acentos, mayúsculas ni espacios, y cualquier otro nombre en un archivo de resultados se ignora con un aviso. El roster también aporta los nombres a mostrar y las ubicaciones.
+- **Archivos de resultados:** conserve la imagen/archivo original como referencia, agregue un `.txt` solo con los jugadores del ranking en orden de clasificación y liste el `.txt` en el manifiesto del año. Las notas de la transcripción (jugadores excluidos, fechas aproximadas) van como comentarios `#` en el manifiesto.
+- **Agregar un ranking nuevo** (ej. Argentina o Venezuela): cree `data/argentina/` con un `ranking.cfg`, un roster opcional y carpetas por año, y ejecute `python regenerate_all.py`. No hace falta cambiar el código.
+
+Comandos útiles:
+
+```bash
+python regenerate_all.py                    # todos los rankings
+python regenerate_all.py --ranking usa      # un solo ranking
+python regenerate_all.py -r usa --mostrar   # y mostrar la tabla final en la consola
+python check_new_tournament.py --ranking usa data/usa/2026/Nacional_Duplicada_Saint_Petersburg_2026.txt
+```
+
+---
+
 ## Archivos de Entrada
 
-Todos los datos de entrada se encuentran en el directorio `data/`, organizados por año.
+Todos los datos de entrada se encuentran en `data/`, en una carpeta por ranking (ver [Rankings](#rankings-internacional-ee-uu-)), organizados por año. Los ejemplos siguientes usan el ranking internacional.
 
 ### 1. Archivos de Torneos
 
@@ -73,7 +110,7 @@ ArantxaDelgado
 | `Jugadores` | `Indice`, `Nombre`, `Acronim` | Información de jugadores |
 | `Relaciones` | `Jugador`, `Ronda`, `PuntuacionAcumulada` | Puntuaciones por ronda |
 
-**Ubicación:** `data/AAAA/` (ej., `data/2025/Europeo_2025.txt`)
+**Ubicación:** `data/internacional/AAAA/` (ej., `data/internacional/2025/Europeo_2025.txt`)
 
 ### 2. Manifiesto de Torneos (`.manifiesto`)
 
@@ -86,7 +123,7 @@ archivo_torneo1.txt
 archivo_torneo2.mdb
 ```
 
-**Ejemplo** (`data/torneos_all.manifiesto`):
+**Ejemplo** (`data/internacional/torneos_all.manifiesto`):
 ```
 1-08-2025 # Europeo Murcia 2025
 2025/Europeo_2025.txt
@@ -110,13 +147,13 @@ Duplicada_Mundial_2026_Clasificacion.xlsx | Sub-21 | 1
 
 Para listar las categorías y partidas de una hoja: `python xlsx_reader.py archivo.xlsx [Etiqueta [partida]]`.
 
-Cada año también tiene su propio manifiesto en `data/AAAA/torneos_AAAA.manifiesto`. El script `regenerate_all.py` los combina en `data/torneos_all.manifiesto`.
+Cada año también tiene su propio manifiesto en `data/internacional/AAAA/torneos_AAAA.manifiesto`. El script `regenerate_all.py` los combina en `data/internacional/torneos_all.manifiesto`.
 
 ### 3. Archivo de Alias de Jugadores (`.alias`)
 
 Mapea variantes de ortografía, acentos y formatos de nombre a un único nombre canónico.
 
-**Ubicación:** `data/jugadores_all.alias`
+**Ubicación:** `data/internacional/jugadores_all.alias`
 
 **Formato:**
 ```
@@ -130,7 +167,7 @@ JoséGonzález = GONZALEZ,José; GONZALEZ,J
 
 Los jugadores listados aquí son excluidos del ranking final (pero se incluyen en los cálculos ELO).
 
-**Ubicación:** `data/jugadores_fallecidos.txt`
+**Ubicación:** `data/internacional/jugadores_fallecidos.txt`
 
 ```
 FreddyRamírez
@@ -142,7 +179,7 @@ MarthaGalindo
 
 Nombres de visualización personalizados para jugadores con apellidos compuestos que el algoritmo automático no puede separar correctamente.
 
-**Ubicación:** `data/nombres_display.txt`
+**Ubicación:** `data/internacional/nombres_display.txt`
 
 ```
 DavidLozanoGaray = LOZANO GARAY, David
@@ -175,15 +212,15 @@ Esta sección explica el flujo de trabajo paso a paso para incorporar resultados
 
 ### Paso 2: Colocar el Archivo en la Carpeta del Año Correcto
 
-Coloque el archivo bajo `data/AAAA/`, donde `AAAA` es el año del torneo. Por ejemplo:
+Coloque el archivo bajo `data/internacional/AAAA/`, donde `AAAA` es el año del torneo. Por ejemplo:
 
 ```
-data/2025/Europeo_2025.txt
+data/internacional/2025/Europeo_2025.txt
 ```
 
 ### Paso 3: Actualizar el Manifiesto del Año
 
-Abra el archivo de manifiesto del año en `data/AAAA/torneos_AAAA.manifiesto` y agregue una entrada para el nuevo torneo:
+Abra el archivo de manifiesto del año en `data/internacional/AAAA/torneos_AAAA.manifiesto` y agregue una entrada para el nuevo torneo:
 
 ```
 DD-MM-AAAA  # Nombre del Evento
@@ -201,7 +238,7 @@ Duplicada Mundial 3 - 2025.accdb
 
 ### Paso 4: Verificar Nuevos Nombres de Jugadores
 
-Si algún nombre de jugador es una variante nueva de un jugador existente (diferentes acentos, diferente ortografía), agregue una entrada de alias en `data/jugadores_all.alias`:
+Si algún nombre de jugador es una variante nueva de un jugador existente (diferentes acentos, diferente ortografía), agregue una entrada de alias en `data/internacional/jugadores_all.alias`:
 
 ```
 NombreCanónico = NuevaVariante
@@ -223,8 +260,8 @@ No requiere instalación — solo descargue y ejecute.
 
 1. Vaya a la página de [Releases](../../releases) y descargue el último archivo `elod-windows-vX.X.X.zip`
 2. Descomprima el archivo en una carpeta de su computadora (ej., `C:\ELOD`)
-3. Coloque sus archivos de torneo en las carpetas `data/AAAA/` (ej., `data/2025/`)
-4. Actualice el manifiesto del año en `data/AAAA/torneos_AAAA.manifiesto`
+3. Coloque sus archivos de torneo en las carpetas `data/internacional/AAAA/` (ej., `data/internacional/2025/`)
+4. Actualice el manifiesto del año en `data/internacional/AAAA/torneos_AAAA.manifiesto`
 5. Haga doble clic en **`run_elod.bat`** para procesar todos los torneos
 6. Los resultados aparecerán en la carpeta `output/`
 
@@ -272,10 +309,10 @@ python regenerate_all.py
 ```
 
 Esto hará lo siguiente:
-1. Leerá los manifiestos de año de `data/2022/`, `data/2023/`, `data/2024/`, `data/2025/`, etc.
-2. Generará el manifiesto combinado `data/torneos_all.manifiesto`
+1. Buscará cada carpeta de ranking dentro de `data/` (`internacional`, `usa`, ...)
+2. Para cada una, leerá sus manifiestos de año y generará su manifiesto combinado (`data/<ranking>/torneos_all.manifiesto`)
 3. Procesará todos los torneos en orden cronológico
-4. Producirá todos los archivos CSV de salida y el libro Excel consolidado en la carpeta `output/`
+4. Producirá el libro Excel (y la tabla PDF, si está configurada) en `output/<ranking>/`
 
 **Opciones:**
 ```bash
@@ -293,11 +330,11 @@ para detectar errores antes de actualizar los ELOs. **No modifica ningún archiv
 
 ```bash
 # Detecta automáticamente los archivos nuevos (presentes en un manifiesto de año
-# pero aún no en data/torneos_all.manifiesto):
+# pero aún no en data/internacional/torneos_all.manifiesto):
 python check_new_tournament.py
 
 # O verifica un archivo específico:
-python check_new_tournament.py "data/2026/Duplicada_Austral_2026.txt"
+python check_new_tournament.py "data/internacional/2026/Duplicada_Austral_2026.txt"
 ```
 
 Realiza control de calidad (QC) y reporta:
@@ -317,9 +354,9 @@ esté limpio, ejecuta `python regenerate_all.py` para actualizar los ELOs.
 **Procesar torneos desde un manifiesto:**
 ```bash
 python elod.py \
-  --manifest data/torneos_all.manifiesto \
-  --aliases data/jugadores_all.alias \
-  --deceased data/jugadores_fallecidos.txt \
+  --manifest data/internacional/torneos_all.manifiesto \
+  --aliases data/internacional/jugadores_all.alias \
+  --deceased data/internacional/jugadores_fallecidos.txt \
   --output ./output \
   --auto-init
 ```
@@ -327,12 +364,12 @@ python elod.py \
 **Generar solo el libro Excel:**
 ```bash
 python generate_progressive.py \
-  -m data/torneos_all.manifiesto \
-  -a data/jugadores_all.alias \
-  -b data \
-  -d data/jugadores_fallecidos.txt \
-  -n data/nombres_display.txt \
-  -o output/elod_progresivos.xlsx
+  -m data/internacional/torneos_all.manifiesto \
+  -a data/internacional/jugadores_all.alias \
+  -b data/internacional \
+  -d data/internacional/jugadores_fallecidos.txt \
+  -n data/internacional/nombres_display.txt \
+  -o output/internacional/elod_progresivos.xlsx
 ```
 
 **Extraer rankings de una sola base de datos Access:**
@@ -343,8 +380,8 @@ python mdb_reader.py torneo.mdb --format clasificacion --output rankings.txt
 **Verificar posibles nombres de jugadores duplicados:**
 ```bash
 python elod.py \
-  --manifest data/torneos_all.manifiesto \
-  --aliases data/jugadores_all.alias \
+  --manifest data/internacional/torneos_all.manifiesto \
+  --aliases data/internacional/jugadores_all.alias \
   --auto-init --check-names --quiet
 ```
 
@@ -435,6 +472,8 @@ elod/
 ├── image_reader.py          # Procesamiento OCR de imágenes (opcional)
 ├── xlsx_reader.py           # Lector de hojas de clasificación multi-categoría (.xlsx)
 ├── generate_progressive.py  # Genera el libro Excel
+├── ranking.py               # Carpetas de ranking, ranking.cfg y rosters
+├── pdf_report.py            # Tabla PDF de ratings actuales
 ├── regenerate_all.py        # Combina manifiestos y regenera toda la salida
 ├── check_new_tournament.py  # Control de calidad de torneos nuevos
 ├── test_elod.py             # Suite de pruebas
@@ -448,22 +487,24 @@ elod/
 ├── scripts/
 │   └── run_elod.bat         # Lanzador de doble clic para Windows
 │
-├── data/                    # Directorio de datos de torneos
-│   ├── 2022/                # Carpetas por año con archivos de torneo
-│   ├── 2023/                #   y manifiestos específicos por año
-│   ├── 2024/
-│   ├── 2025/
-│   ├── 2026/
-│   ├── torneos_all.manifiesto     # Manifiesto combinado (auto-generado)
-│   ├── jugadores_all.alias        # Alias de nombres de jugadores
-│   ├── jugadores_fallecidos.txt   # Lista de jugadores fallecidos
-│   ├── nombres_display.txt        # Nombres de visualización personalizados
-│   ├── jugadores_pais.txt         # Países de los jugadores
-│   └── FILE1.jpg                  # Logo de FILE para el encabezado Excel
+├── data/                    # Datos de torneos, una carpeta por ranking
+│   ├── internacional/       # Ranking internacional FILE
+│   │   ├── ranking.cfg
+│   │   ├── 2022/ ... 2026/  # Carpetas por año con torneos y manifiestos
+│   │   ├── torneos_all.manifiesto     # Manifiesto combinado (auto-generado)
+│   │   ├── jugadores_all.alias        # Alias de nombres de jugadores
+│   │   ├── jugadores_fallecidos.txt   # Lista de jugadores fallecidos
+│   │   ├── nombres_display.txt        # Nombres de visualización personalizados
+│   │   └── jugadores_pais.txt         # Países de los jugadores
+│   ├── usa/                 # Ranking de Estados Unidos
+│   │   ├── ranking.cfg
+│   │   ├── jugadores_usa.xlsx         # Roster (universo de jugadores de EE. UU.)
+│   │   └── 2023/ ... 2026/  # Imágenes originales + .txt solo con jugadores de EE. UU.
+│   └── GRIS NARANJA SIN FONDO.png     # Logo de FILE para encabezados Excel/PDF
 │
-├── output/                  # Resultados generados
-│   ├── *.csv                # Archivos de ranking por torneo
-│   └── elod_progresivos.xlsx
+├── output/                  # Resultados generados, una carpeta por ranking
+│   ├── internacional/elod_progresivos.xlsx
+│   └── usa/elod_progresivos.xlsx, elod_ranking.pdf
 │
 └── resources/               # Recursos de prueba
     └── FILE/

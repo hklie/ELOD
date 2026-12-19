@@ -2,10 +2,15 @@
 """
 Regenerate all ELOD files from year-specific manifests.
 
-This script:
-1. Reads all year-specific manifests (data/YYYY/torneos_YYYY.manifiesto)
-2. Generates the combined manifest (data/torneos_all.manifiesto)
-3. Regenerates elod_progresivos.xlsx (consolidated output with all data)
+Each ranking lives in its own folder under data/ (see ranking.py), e.g.
+data/internacional/ and data/usa/. For each ranking this script:
+1. Reads its year manifests (data/<ranking>/YYYY/torneos_YYYY.manifiesto)
+2. Generates the combined manifest (data/<ranking>/torneos_all.manifiesto)
+3. Writes output/<ranking>/elod_progresivos.xlsx (and elod_ranking.pdf if
+   the ranking's ranking.cfg sets pdf = si)
+
+A data folder with no ranking sub-folders is processed as a single ranking
+(old layout) and written directly to the output folder.
 """
 
 import re
@@ -14,6 +19,7 @@ from pathlib import Path
 from typing import List, Tuple
 
 from generate_progressive import ProgressiveElod
+from ranking import RankingConfig, discover_rankings
 
 
 def find_year_manifests(data_path: Path) -> List[Tuple[int, Path]]:
@@ -110,51 +116,68 @@ def generate_combined_manifest(data_path: Path, output_path: Path) -> int:
     return file_count
 
 
-def run_elod_processing(data_path: Path, output_path: Path):
-    """Run the ELOD processing scripts."""
-    manifest = data_path / "torneos_all.manifiesto"
-    aliases = data_path / "jugadores_all.alias"
-    deceased = data_path / "jugadores_fallecidos.txt"
-    display_names = data_path / "nombres_display.txt"
-    country = data_path / "jugadores_pais.txt"
+def run_elod_processing(cfg: RankingConfig, output_path: Path, show: bool = False):
+    """Process one ranking: Excel workbook (+ PDF if configured)."""
+    roster = cfg.load_roster()
 
-    # Generate elod_progresivos.xlsx (consolidated output with all data)
-    print("\nGenerating elod_progresivos.xlsx...", flush=True)
+    print(f"\nGenerating elod_progresivos.xlsx for '{cfg.nombre}'...", flush=True)
     prog = ProgressiveElod()
     prog.process_tournaments(
-        manifest_path=str(manifest),
-        alias_path=str(aliases) if aliases.exists() else None,
-        base_path=str(data_path),
-        deceased_path=str(deceased) if deceased.exists() else None,
-        display_names_path=str(display_names) if display_names.exists() else None,
-        country_path=str(country) if country.exists() else None,
+        manifest_path=str(cfg.manifest),
+        alias_path=str(cfg.aliases) if cfg.aliases else None,
+        base_path=str(cfg.path),
+        deceased_path=str(cfg.deceased) if cfg.deceased else None,
+        display_names_path=str(cfg.display_names) if cfg.display_names else None,
+        country_path=str(cfg.countries) if cfg.countries else None,
+        roster=roster,
     )
-    prog.generate_excel(str(output_path / "elod_progresivos.xlsx"))
+    output_path.mkdir(parents=True, exist_ok=True)
+    prog.generate_excel(str(output_path / "elod_progresivos.xlsx"), subtitle=cfg.titulo)
 
-    return True
+    if cfg.pdf:
+        from pdf_report import generate_pdf
+        pdf = generate_pdf(prog, str(output_path / "elod_ranking.pdf"), cfg.titulo)
+        print(f"PDF saved to: {pdf}")
+
+    for tournament, names in prog.dropped_players.items():
+        print(f"  [roster] {tournament}: ignored {len(names)} non-roster player(s): "
+              f"{', '.join(sorted(names))}")
+
+    if show:
+        print_ranking(prog, cfg)
+    return prog
+
+
+def print_ranking(prog, cfg: RankingConfig):
+    """Print the final ranking table to the console."""
+    from generate_progressive import name_to_lastname_firstname
+    rows = prog.ranked_players()
+    print(f"\n=== {cfg.titulo} ({len(rows)} jugadores) ===")
+    print(f"{'Pos':>4}  {'Jugador':30} {prog.country_header:26} {'ELOD':>5} "
+          f"{'Torn.':>5}  Último torneo")
+    print("-" * 105)
+    for pos, (name, p) in enumerate(rows, 1):
+        print(f"{pos:>4}  {name_to_lastname_firstname(name, prog.display_names)[:30]:30} "
+              f"{prog.country_data.get(name, '')[:26]:26} {round(p.elo):>5} "
+              f"{p.tourneys:>5}  {p.last_tourney}")
 
 
 def main():
     import argparse
 
     parser = argparse.ArgumentParser(
-        description='Regenerate all ELOD files from year-specific manifests'
+        description='Regenerate all ELOD rankings from year-specific manifests'
     )
-    parser.add_argument(
-        '--data-path', '-d',
-        default='data',
-        help='Path to data directory (default: data)'
-    )
-    parser.add_argument(
-        '--output-path', '-o',
-        default='output',
-        help='Path to output directory (default: output)'
-    )
-    parser.add_argument(
-        '--manifest-only',
-        action='store_true',
-        help='Only regenerate the combined manifest, skip ELOD processing'
-    )
+    parser.add_argument('--data-path', '-d', default='data',
+                        help='Path to data directory (default: data)')
+    parser.add_argument('--output-path', '-o', default='output',
+                        help='Path to output directory (default: output)')
+    parser.add_argument('--ranking', '-r', action='append',
+                        help='Only process this ranking folder (e.g. usa); repeatable')
+    parser.add_argument('--manifest-only', action='store_true',
+                        help='Only regenerate the combined manifests, skip ELOD processing')
+    parser.add_argument('--mostrar', '--show', action='store_true',
+                        help='Print the final ranking table(s) to the console')
 
     args = parser.parse_args()
 
@@ -165,27 +188,29 @@ def main():
         print(f"Error: Data path not found: {data_path}")
         sys.exit(1)
 
-    output_path.mkdir(parents=True, exist_ok=True)
+    rankings = discover_rankings(data_path)
+    if args.ranking:
+        wanted = {r.lower() for r in args.ranking}
+        rankings = [r for r in rankings if r.key.lower() in wanted]
+        if not rankings:
+            print(f"Error: ranking(s) not found: {', '.join(args.ranking)}")
+            sys.exit(1)
 
-    # Generate combined manifest
-    print("=== Generating combined manifest ===")
-    combined_manifest = data_path / "torneos_all.manifiesto"
-    file_count = generate_combined_manifest(data_path, combined_manifest)
+    for cfg in rankings:
+        legacy = cfg.path.resolve() == data_path.resolve()
+        out = output_path if legacy else output_path / cfg.key
 
-    if file_count == 0:
-        sys.exit(1)
+        print(f"=== [{cfg.nombre}] Generating combined manifest ===")
+        if generate_combined_manifest(cfg.path, cfg.manifest) == 0:
+            sys.exit(1)
+        if args.manifest_only:
+            continue
 
-    if args.manifest_only:
-        print("\nManifest generated. Skipping ELOD processing (--manifest-only)")
-        return
+        print(f"\n=== [{cfg.nombre}] Processing ELOD ===")
+        run_elod_processing(cfg, out, show=args.mostrar)
+        print(f"Output files in: {out}/\n")
 
-    # Run ELOD processing
-    print("\n=== Processing ELOD ===")
-    if run_elod_processing(data_path, output_path):
-        print("\n=== Complete ===")
-        print(f"Output files in: {output_path}/")
-    else:
-        sys.exit(1)
+    print("=== Complete ===")
 
 
 if __name__ == '__main__':

@@ -107,6 +107,8 @@ class ProgressiveElod:
         self.deceased_players: Set[str] = set()
         self.display_names: Dict[str, str] = {}
         self.country_data: Dict[str, str] = {}
+        self.country_header: str = "País"
+        self.dropped_players: Dict[str, Set[str]] = {}  # tournament -> names not in roster
 
     def process_tournaments(
         self,
@@ -115,9 +117,14 @@ class ProgressiveElod:
         base_path: Optional[str] = None,
         deceased_path: Optional[str] = None,
         display_names_path: Optional[str] = None,
-        country_path: Optional[str] = None
+        country_path: Optional[str] = None,
+        roster=None
     ):
-        """Process all tournaments and track deltas."""
+        """Process all tournaments and track deltas.
+
+        roster: optional ranking.Roster. When given, only roster players are rated
+        (other names are dropped), and display names / locations come from it.
+        """
 
         # Load aliases
         aliases = {}
@@ -140,6 +147,16 @@ class ProgressiveElod:
             self.country_data = load_country_data(country_path)
             print(f"Loaded {len(self.country_data)} player countries")
 
+        if roster is not None:
+            # Roster names/locations take precedence over the generic files
+            self.display_names = {**self.display_names, **roster.display_names()}
+            locations = roster.locations()
+            if locations:
+                self.country_data = locations
+                self.country_header = "Ubicación"
+            else:
+                self.country_data = {**self.country_data, **roster.countries()}
+
         # Load tournament list
         tournaments = parse_manifest(manifest_path, base_path)
         print(f"Loaded {len(tournaments)} tournament files")
@@ -156,9 +173,11 @@ class ProgressiveElod:
         # Don't pass base_path to Elod - parse_manifest already resolved paths
         elod = Elod()
 
-        # Initialize all players first
-        for filepath, display_name in tournaments:
-            elod.read_players_from_tournament(filepath, DEFAULT_ELO, aliases)
+        # Initialize all players first (with a roster, players are added as they
+        # appear, so that names outside the roster are never created)
+        if roster is None:
+            for filepath, display_name in tournaments:
+                elod.read_players_from_tournament(filepath, DEFAULT_ELO, aliases)
 
         # Store initial ELOs
         self.initial_elos = {name: player.elo for name, player in elod.players.items()}
@@ -186,6 +205,20 @@ class ProgressiveElod:
                 tournament_data.stopped_players = [
                     apply_aliases(name, aliases) for name in tournament_data.stopped_players
                 ]
+
+                # Keep only roster players (ranking with a defined universe)
+                if roster is not None:
+                    def _filter(names):
+                        kept = []
+                        for n in names:
+                            c = roster.resolve(n)
+                            if c is None:
+                                self.dropped_players.setdefault(tournament_name, set()).add(n)
+                            else:
+                                kept.append(c)
+                        return kept
+                    tournament_data.players = _filter(tournament_data.players)
+                    tournament_data.stopped_players = _filter(tournament_data.stopped_players)
 
                 # Track which players are in each category for this partida
                 # If a player appears in both (data issue), prioritize full players (Duplicada)
@@ -298,7 +331,17 @@ class ProgressiveElod:
         # Store final player data
         self.players = elod.players
 
-    def generate_excel(self, output_path: str):
+    def ranked_players(self) -> List[Tuple[str, Player]]:
+        """Non-deceased players sorted by ELO (highest first)."""
+        return sorted(
+            [(name, player) for name, player in self.players.items()
+             if name not in self.deceased_players],
+            key=lambda x: x[1].elo,
+            reverse=True
+        )
+
+    def generate_excel(self, output_path: str,
+                       subtitle: str = "Elo Duplicada - Ranking Internacional"):
         """Generate Excel file with progressive deltas."""
 
         wb = Workbook()
@@ -337,7 +380,7 @@ class ProgressiveElod:
 
         # Row 2: Subtitle + date, centered across full width (below Row 1 title, clear of logo)
         subtitle_cell = ws.cell(row=2, column=1,
-                                value=f"Elo Duplicada - Ranking Internacional  —  Actualizado al {fecha}")
+                                value=f"{subtitle}  —  Actualizado al {fecha}")
         subtitle_cell.font = Font(bold=True, size=12)
         subtitle_cell.alignment = center_align
         ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=total_cols)
@@ -360,7 +403,7 @@ class ProgressiveElod:
         # --- Column headers (row 4) ---
         # Column order: A=Deltas acum, B=Pos, C=JUGADOR, D=País, E=ELOD Actual,
         #               F=Último Torneo, G=N.Oponentes, H=N.Partidas, I+=tournaments
-        headers = ["Deltas acumulados", "Pos.", "JUGADOR", "País", "ELOD Actual",
+        headers = ["Deltas acumulados", "Pos.", "JUGADOR", self.country_header, "ELOD Actual",
                     "Último Torneo", "N.Oponentes", "N.Partidas"]
         headers.extend(tournament_columns)
         tournament_start_col = 9
@@ -395,12 +438,7 @@ class ProgressiveElod:
             cell.font = Font(italic=True)
 
         # --- Player data (row 6+) ---
-        sorted_players = sorted(
-            [(name, player) for name, player in self.players.items()
-             if name not in self.deceased_players],
-            key=lambda x: x[1].elo,
-            reverse=True
-        )
+        sorted_players = self.ranked_players()
 
         if self.deceased_players:
             excluded = len(self.players) - len(sorted_players)
@@ -455,7 +493,7 @@ class ProgressiveElod:
         ws.column_dimensions['A'].width = 12  # Deltas acumulados
         ws.column_dimensions['B'].width = 6   # Pos.
         ws.column_dimensions['C'].width = 25  # JUGADOR
-        ws.column_dimensions['D'].width = 18  # País
+        ws.column_dimensions['D'].width = 24 if self.country_header == "Ubicación" else 18
         ws.column_dimensions['E'].width = 10  # ELOD Actual
         ws.column_dimensions['F'].width = 28  # Último Torneo
         ws.column_dimensions['G'].width = 12  # N.Oponentes

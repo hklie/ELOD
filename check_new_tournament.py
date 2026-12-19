@@ -16,8 +16,9 @@ It NEVER writes output/elod_progresivos.xlsx — it only reports. Once the repor
 is clean, run `python regenerate_all.py` to actually update the ELOs.
 
 Usage:
-    python check_new_tournament.py                      # auto-detect new files
-    python check_new_tournament.py data/2026/Foo.txt    # check specific file(s)
+    python check_new_tournament.py                                  # international, auto-detect
+    python check_new_tournament.py data/internacional/2026/Foo.txt  # check specific file(s)
+    python check_new_tournament.py --ranking usa                    # another ranking folder
 
 Exit code is non-zero if any blocking ERROR is found (so it can gate CI/scripts).
 """
@@ -37,12 +38,23 @@ from generate_progressive import (
 from regenerate_all import find_year_manifests, parse_year_manifest
 from xlsx_reader import split_selector
 
-DATA = Path("data")
-ALIAS = DATA / "jugadores_all.alias"
-COUNTRY = DATA / "jugadores_pais.txt"
-DISPLAY = DATA / "nombres_display.txt"
-DECEASED = DATA / "jugadores_fallecidos.txt"
-COMBINED = DATA / "torneos_all.manifiesto"
+from ranking import RankingConfig
+
+# Paths of the ranking being checked (set by configure(); default: international)
+DATA = ALIAS = COUNTRY = DISPLAY = DECEASED = COMBINED = None
+ROSTER = None
+
+
+def configure(ranking_dir):
+    global DATA, ALIAS, COUNTRY, DISPLAY, DECEASED, COMBINED, ROSTER
+    cfg = RankingConfig.load(Path(ranking_dir))
+    DATA = cfg.path
+    ALIAS = DATA / "jugadores_all.alias"
+    COUNTRY = DATA / "jugadores_pais.txt"
+    DISPLAY = DATA / "nombres_display.txt"
+    DECEASED = DATA / "jugadores_fallecidos.txt"
+    COMBINED = cfg.manifest
+    ROSTER = cfg.load_roster()
 
 # How close (edit distance on accent-stripped names) before we warn about a
 # possible accidental duplicate / missing alias.
@@ -74,6 +86,8 @@ def load_roster(path, aliases):
         data = elod.load_tournament(str(path))
     raw = list(data.all_players)
     canonical = [apply_aliases(n, aliases) for n in raw]
+    if ROSTER is not None:
+        canonical = [ROSTER.resolve(c) or c for c in canonical]
     return raw, canonical
 
 
@@ -82,11 +96,12 @@ def process(manifest_path):
     with contextlib.redirect_stdout(io.StringIO()):
         prog.process_tournaments(
             manifest_path=str(manifest_path),
-            alias_path=str(ALIAS),
+            alias_path=str(ALIAS) if ALIAS.exists() else None,
             base_path=str(DATA),
             deceased_path=str(DECEASED) if DECEASED.exists() else None,
             display_names_path=str(DISPLAY) if DISPLAY.exists() else None,
             country_path=str(COUNTRY) if COUNTRY.exists() else None,
+            roster=ROSTER,
         )
     return prog
 
@@ -110,11 +125,17 @@ def build_manifest(out_path, exclude_names=None):
 def main():
     ap = argparse.ArgumentParser(description="QC a new tournament before updating ELOs")
     ap.add_argument("files", nargs="*", help="Tournament file(s) to check (default: auto-detect)")
+    ap.add_argument("--ranking", "-r", default="internacional",
+                    help="Ranking folder under data/ (default: internacional)")
     args = ap.parse_args()
+    configure(Path("data") / args.ranking)
 
-    aliases = parse_aliases(str(ALIAS))
-    countries = load_country_data(str(COUNTRY))
-    display = load_display_names(str(DISPLAY))
+    aliases = parse_aliases(str(ALIAS)) if ALIAS.exists() else {}
+    countries = load_country_data(str(COUNTRY)) if COUNTRY.exists() else {}
+    display = load_display_names(str(DISPLAY)) if DISPLAY.exists() else {}
+    if ROSTER is not None:
+        display = {**display, **ROSTER.display_names()}
+        countries = {**countries, **(ROSTER.locations() or ROSTER.countries())}
 
     def show(n):
         return display.get(n, n)
@@ -170,6 +191,13 @@ def main():
             if len(sources) > 1:
                 errors.append(f"[{f.name}] '{show(c)}' listed {len(sources)}x "
                               f"in roster (raw: {', '.join(sources)})")
+
+        # 1b) with a roster, every name must belong to it (otherwise it is ignored)
+        if ROSTER is not None:
+            for r, c in zip(raw, canonical):
+                if ROSTER.resolve(c) is None:
+                    errors.append(f"[{f.name}] '{r}' is not in the roster "
+                                  f"({ROSTER.path.name}) -> it would be ignored")
 
         # 2) per-player status + similarity check
         new_players = []
