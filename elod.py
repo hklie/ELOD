@@ -130,6 +130,8 @@ def parse_aliases(alias_path: str) -> Dict[str, str]:
         - Format: canonical_name = alias1, alias2, ...
         - Use semicolons (;) instead of commas when aliases contain commas
         - The canonical name (left side) will be used in results
+        - Canonical name "-" (EXCLUDED) removes those entries from every game
+          they appear in (wrong or invalid entries): nobody is rated against them
 
     Example:
         # Player aliases
@@ -196,6 +198,9 @@ def load_deceased_players(file_path: str) -> Set[str]:
                 deceased.add(line)
 
     return deceased
+
+
+EXCLUDED = '-'  # alias target for entries removed from the games
 
 
 def apply_aliases(name: str, aliases: Dict[str, str]) -> str:
@@ -391,6 +396,8 @@ class Elod:
         for player_name in tournament_data.all_players:
             # Apply alias to get canonical name
             canonical_name = apply_aliases(player_name, aliases)
+            if canonical_name == EXCLUDED:
+                continue
             if canonical_name not in self.players:
                 self.players[canonical_name] = Player(
                     elo=default_elo,
@@ -793,10 +800,12 @@ class Elod:
 
             # Apply aliases to player names (both full and stopped players)
             tournament_data.players = [
-                apply_aliases(name, aliases) for name in tournament_data.players
+                c for c in (apply_aliases(n, aliases) for n in tournament_data.players)
+                if c != EXCLUDED
             ]
             tournament_data.stopped_players = [
-                apply_aliases(name, aliases) for name in tournament_data.stopped_players
+                c for c in (apply_aliases(n, aliases) for n in tournament_data.stopped_players)
+                if c != EXCLUDED
             ]
 
             if verbose:

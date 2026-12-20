@@ -250,7 +250,8 @@ LuarBáez = Luar
 ArturoAlonso = Arturo
 RolandoGuevara = Guevara
 DiosbelSarduy = Diosbel
-# "Graciela" (Cubascrabble 2025) no es Graciela González (Argentina): jugadora distinta, sin alias
+# "Graciela" (Cubascrabble 2025, partida 1): entrada eliminada, no se califica
+- = Graciela
 RaquelTopel = Raquel
 LucasMateoLozano = LucasLozano
 BeatrizAcuña = Beatriz

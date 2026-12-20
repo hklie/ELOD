@@ -29,7 +29,7 @@ import sys
 from pathlib import Path
 
 from elod import (
-    Elod, parse_aliases, apply_aliases, parse_manifest,
+    Elod, parse_aliases, apply_aliases, parse_manifest, EXCLUDED,
     normalize_name, levenshtein_distance,
 )
 from generate_progressive import (
@@ -84,7 +84,7 @@ def load_roster(path, aliases):
     elod = Elod()
     with contextlib.redirect_stdout(io.StringIO()):
         data = elod.load_tournament(str(path))
-    raw = list(data.all_players)
+    raw = [n for n in data.all_players if apply_aliases(n, aliases) != EXCLUDED]
     canonical = [apply_aliases(n, aliases) for n in raw]
     if ROSTER is not None:
         canonical = [ROSTER.resolve(c) or c for c in canonical]

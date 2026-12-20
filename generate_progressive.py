@@ -15,7 +15,7 @@ from openpyxl.utils import get_column_letter
 
 # Import from elod module
 from elod import (
-    Elod, parse_manifest, parse_aliases, apply_aliases,
+    Elod, parse_manifest, parse_aliases, apply_aliases, EXCLUDED,
     TournamentData, DEFAULT_ELO
 )
 from player import Player
@@ -337,6 +337,8 @@ class ProgressiveElod:
             out = []
             for n in names:
                 c = apply_aliases(n, aliases)
+                if c == EXCLUDED:
+                    continue
                 if roster is not None:
                     r = roster.resolve(c)
                     if r is None:
