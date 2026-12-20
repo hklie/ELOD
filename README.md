@@ -1,6 +1,6 @@
 # ELOD - ELO Rating System for Duplicate Scrabble Tournaments
 
-**Version 1.3 — December 2026**
+**Version 1.3.2 — December 2026**
 
 ELOD is a rating calculator designed for **Scrabble Duplicate tournaments** organized under the FILE (Federacion Internacional de Lexico en Espanol) framework. It processes tournament results from text files, Microsoft Access databases, HTML pages, Excel spreadsheets, and images, then calculates and tracks player ELO ratings over time.
 
@@ -63,7 +63,14 @@ pdf = si                           # also produce a PDF table
 ```
 
 - **Same rating method in every ranking:** all players start at 2075 and are updated tournament by tournament with the same ELO formula.
-- **No-shows are not rated:** a player with 0 points in a game did not show up and is left out of that game (database, HTML and spreadsheet sources are filtered automatically; leave such players out of `.txt` results). A player listed in both the full and the Copa FILE group of the same game is rated only once, with the full result.
+- **No-shows and dropouts:** a player with 0 points in a game is judged across the whole tournament:
+  - 0 points in **every** game of the tournament → did not show up, not rated (always the case in single-game tournaments).
+  - Points in **another** game of the same tournament → dropout: counted **last** in that game, in his usual group (Copa Mundial or Copa FILE). Copa FILE players are not counted in World Championship game 3, which Copa FILE does not play.
+  - Points in the same game under another entry → duplicate registration, ignored.
+  - Outside World Championships there is no Copa FILE: a player who stops partway through a game is ranked with everyone by points.
+  - In a World Championship the category is fixed for the whole event: a Copa FILE player with a stray late-round score is still rated as Copa FILE, by the round-15 score.
+  - Database, HTML and spreadsheet sources are handled automatically; in `.txt` results, list dropouts last and leave no-shows out. A player listed in both groups of the same game is rated only once, with the full result.
+- **Removing an invalid entry:** in `jugadores_all.alias`, map it to `-` (e.g. `- = Graciela`). The entry is removed from every game it appears in and nobody is rated against it.
 - **Roster:** when a ranking defines one (a spreadsheet with a `Jugador` column), only those players are rated. Names are matched ignoring accents, case and spaces, and any other name in a result file is ignored with a warning. The roster also supplies the display names and locations.
 - **Result files:** keep the original image/file for reference, add a `.txt` with only the ranking's players in finishing order, and list the `.txt` in the year manifest. Notes about the transcription (excluded players, approximate dates) go as `#` comments in the manifest.
 - **Adding a new ranking** (e.g. Argentina or Venezuela): create `data/argentina/` with a `ranking.cfg`, an optional roster and year folders, then run `python regenerate_all.py`. No code changes are needed.
@@ -599,3 +606,4 @@ SOFTWARE.
 | 1.1 | March 2026 | Excel header with FILE title and dynamic date, reordered columns, vertical tournament headers, corrected tournament names (Cuba Scrabble, Panamá, Castellón) |
 | 1.2 | November 2026 | `.xlsx` multi-category spreadsheet input (one manifest line per category game: `file.xlsx \| Etiqueta \| game`), progressive columns per category game, new-tournament QC tool; 2026 season: Austral Chile, Europeo Montpellier, Andino Cali, Norcenca Costa Rica, Mundial Playa del Carmen |
 | 1.3 | December 2026 | Multiple independent rankings (one folder per ranking with `ranking.cfg` and optional roster), PDF table of current ratings, new United States Duplicate ranking (San Antonio 2023, Fort Lauderdale 2024, Nueva York 2025, Saint Petersburg 2026), international data moved to `data/internacional/` |
+| 1.3.2 | December 2026 | Dropouts in multi-game tournaments are counted last instead of being left out; Copa FILE category fixed for a whole World Championship; mid-game dropouts outside World Championships ranked by points; `-` alias target to remove invalid entries |

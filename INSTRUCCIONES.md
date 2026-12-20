@@ -1,6 +1,6 @@
 # ELOD - Sistema de Rating ELO para Torneos de Scrabble Duplicada
 
-**Versión 1.3 — Diciembre 2026**
+**Versión 1.3.2 — Diciembre 2026**
 
 ELOD es un calculador de ratings diseñado para **torneos de Scrabble Duplicada** organizados bajo el marco de FILE (Federación Internacional de Léxico en Español). Procesa resultados de torneos desde archivos de texto, bases de datos Microsoft Access, páginas HTML, hojas de cálculo Excel e imágenes, y calcula y hace seguimiento de los ratings ELO de los jugadores a lo largo del tiempo.
 
@@ -63,7 +63,14 @@ pdf = si                           # generar también una tabla en PDF
 ```
 
 - **Mismo método en todos los rankings:** todos los jugadores empiezan con 2075 y se actualizan torneo a torneo con la misma fórmula ELO.
-- **Los ausentes no se evalúan:** un jugador con 0 puntos en una partida no se presentó y queda fuera de esa partida (las fuentes de base de datos, HTML y hoja de cálculo se filtran automáticamente; en los resultados `.txt` no se deben incluir). Un jugador que figura en el grupo completo y en el de Copa FILE de la misma partida se evalúa una sola vez, con el resultado completo.
+- **Ausentes y abandonos:** un jugador con 0 puntos en una partida se evalúa considerando todo el torneo:
+  - 0 puntos en **todas** las partidas del torneo → no se presentó, no se evalúa (siempre es así en torneos de una sola partida).
+  - Puntos en **otra** partida del mismo torneo → abandono: cuenta como **último** en esa partida, en su grupo habitual (Copa Mundial o Copa FILE). Los jugadores de Copa FILE no se cuentan en la partida 3 del Mundial, que la Copa FILE no juega.
+  - Puntos en la misma partida con otra inscripción → inscripción duplicada, se ignora.
+  - Fuera de los Mundiales no hay Copa FILE: quien abandona a mitad de partida se ordena con todos por puntos.
+  - En un Mundial la categoría es fija para todo el evento: un jugador de Copa FILE con un puntaje suelto en rondas tardías se sigue evaluando en Copa FILE, por su puntaje en la ronda 15.
+  - Las fuentes de base de datos, HTML y hoja de cálculo se procesan automáticamente; en los resultados `.txt`, los abandonos van al final y los ausentes no se incluyen. Un jugador que figura en ambos grupos de la misma partida se evalúa una sola vez, con el resultado completo.
+- **Eliminar una entrada inválida:** en `jugadores_all.alias`, asígnela a `-` (p. ej. `- = Graciela`). La entrada se elimina de todas las partidas donde aparece y nadie se evalúa contra ella.
 - **Roster:** si un ranking lo define (una hoja con la columna `Jugador`), solo se evalúan esos jugadores. Los nombres se comparan sin acentos, mayúsculas ni espacios, y cualquier otro nombre en un archivo de resultados se ignora con un aviso. El roster también aporta los nombres a mostrar y las ubicaciones.
 - **Archivos de resultados:** conserve la imagen/archivo original como referencia, agregue un `.txt` solo con los jugadores del ranking en orden de clasificación y liste el `.txt` en el manifiesto del año. Las notas de la transcripción (jugadores excluidos, fechas aproximadas) van como comentarios `#` en el manifiesto.
 - **Agregar un ranking nuevo** (ej. Argentina o Venezuela): cree `data/argentina/` con un `ranking.cfg`, un roster opcional y carpetas por año, y ejecute `python regenerate_all.py`. No hace falta cambiar el código.
@@ -598,3 +605,4 @@ CONEXIÓN CON EL SOFTWARE O EL USO U OTRO TIPO DE ACCIONES EN EL SOFTWARE.
 | 1.1 | Marzo 2026 | Encabezado Excel con título FILE, logo y fecha dinámica; columnas reordenadas; encabezados de torneo verticales; ELOD Actual resaltado en amarillo; nombres de torneos corregidos (Cuba Scrabble, Panamá, Castellón) |
 | 1.2 | Noviembre 2026 | Entrada `.xlsx` de hojas multi-categoría (una línea del manifiesto por partida de cada categoría: `archivo.xlsx \| Etiqueta \| partida`), columnas progresivas por partida de categoría, herramienta de control de torneos nuevos; temporada 2026: Austral Chile, Europeo Montpellier, Andino Cali, Norcenca Costa Rica, Mundial Playa del Carmen |
 | 1.3 | Diciembre 2026 | Varios rankings independientes (una carpeta por ranking con `ranking.cfg` y roster opcional), tabla PDF de ratings actuales, nuevo ranking de Duplicada de Estados Unidos (San Antonio 2023, Fort Lauderdale 2024, Nueva York 2025, Saint Petersburg 2026), datos internacionales movidos a `data/internacional/` |
+| 1.3.2 | Diciembre 2026 | Los abandonos en torneos de varias partidas cuentan como últimos en lugar de excluirse; categoría Copa FILE fija para todo el Mundial; abandonos a mitad de partida fuera de Mundiales ordenados por puntos; alias `-` para eliminar entradas inválidas |
