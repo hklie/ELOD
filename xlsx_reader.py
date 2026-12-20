@@ -194,6 +194,17 @@ class XlsxReader:
         scored.sort()
         return [XlsxRanking(i, s[3], s[4], s[5]) for i, s in enumerate(scored, 1)]
 
+    def get_absent(self, etiqueta: str, game: str) -> List[str]:
+        """Players of this Etiqueta with no result (empty or 0) in the selected game."""
+        prefix = self.resolve_game(etiqueta, game)
+        absent = []
+        for r in self._rows_for(etiqueta):
+            total, pct = self._score(r, prefix)
+            name = str(r.get('Jugador') or '').strip()
+            if name and not (total or pct):
+                absent.append(name)
+        return absent
+
     def label(self, etiqueta: str, game: str) -> str:
         """Human label for a selected game, e.g. 'Copa Mundial P1'."""
         canonical = self._rows_for(etiqueta)[0]['Etiqueta']

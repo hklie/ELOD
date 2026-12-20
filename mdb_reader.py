@@ -170,12 +170,14 @@ class MdbReader:
 
         full_players = []
         stopped_players = []
+        self.absent_ids: List[int] = []
 
         for player_id, rounds in scores.items():
             # Entries with no points in any round did not play this game (e.g. a
             # registration left in the file, or a Copa FILE player in game 3):
             # they are neither full nor stopped players and must not be rated.
             if not any(s for s, _ in rounds.values()):
+                self.absent_ids.append(player_id)
                 continue
 
             # Check if all scores after cutoff_round are 0
@@ -190,6 +192,14 @@ class MdbReader:
                 full_players.append(player_id)
 
         return full_players, stopped_players
+
+    def get_absent_names(self) -> List[str]:
+        """Names of players listed with no points in any round (did not play this game)."""
+        if not hasattr(self, 'absent_ids'):
+            self.detect_stopped_players()
+        players = self.get_players()
+        return [players[i][0] for i in self.absent_ids
+                if i in players and players[i][0].strip().upper() != 'MASTER']
 
     def get_final_scores(self) -> Dict[int, int]:
         """

@@ -191,34 +191,15 @@ class ProgressiveElod:
             is_mundial = 'mundial' in tournament_name.lower()
             print(f"Processing: {tournament_name} ({num_files} partida{'s' if num_files > 1 else ''})")
 
+            # Load every game of the tournament first: whether a 0-point entry is a
+            # no-show or a dropout depends on the player's other games
+            games = self._prepare_games(elod, files, tournament_name, is_mundial,
+                                        aliases, roster)
+
             # Process each file in the tournament group
-            for file_idx, (filepath, _) in enumerate(files, 1):
+            for file_idx, tournament_data in enumerate(games, 1):
                 # Store pre-partida ELO
                 pre_partida_elo = {name: player.elo for name, player in elod.players.items()}
-
-                tournament_data = elod.load_tournament(filepath, tournament_name)
-
-                # Apply aliases
-                tournament_data.players = [
-                    apply_aliases(name, aliases) for name in tournament_data.players
-                ]
-                tournament_data.stopped_players = [
-                    apply_aliases(name, aliases) for name in tournament_data.stopped_players
-                ]
-
-                # Keep only roster players (ranking with a defined universe)
-                if roster is not None:
-                    def _filter(names):
-                        kept = []
-                        for n in names:
-                            c = roster.resolve(n)
-                            if c is None:
-                                self.dropped_players.setdefault(tournament_name, set()).add(n)
-                            else:
-                                kept.append(c)
-                        return kept
-                    tournament_data.players = _filter(tournament_data.players)
-                    tournament_data.stopped_players = _filter(tournament_data.stopped_players)
 
                 # Track which players are in each category for this partida
                 # If a player appears in both (data issue), prioritize full players (Duplicada)
@@ -330,6 +311,116 @@ class ProgressiveElod:
 
         # Store final player data
         self.players = elod.players
+
+    def _prepare_games(self, elod, files, tournament_name, is_mundial, aliases, roster):
+        """Load all games of one tournament and resolve names and absences.
+
+        Rules (a game = one file of the tournament):
+        - Names are mapped through the aliases and, if given, the roster
+          (non-roster names are dropped).
+        - Outside a World Championship there is no Copa FILE: a player who
+          stopped early is a dropout and is ranked in the game by points.
+        - In a World Championship the category is fixed for the whole event: a
+          player found only in the Copa FILE group in any game is Copa FILE in
+          every game (ranked by the round-15 score), even if a stray late-round
+          score put him in the full group of another game.
+        - A player with 0 points in a game:
+            * who scored in that same game under another entry -> duplicate
+              registration, ignored;
+            * who scored in another game of the same tournament -> dropout:
+              counted last in his usual group (full game, or Copa FILE). If his
+              group did not play this game (Copa FILE in World Championship
+              game 3) he is ignored;
+            * who scored in no game of the tournament -> no-show, ignored.
+        """
+        def resolve(names):
+            out = []
+            for n in names:
+                c = apply_aliases(n, aliases)
+                if roster is not None:
+                    r = roster.resolve(c)
+                    if r is None:
+                        self.dropped_players.setdefault(tournament_name, set()).add(n)
+                        continue
+                    c = r
+                out.append(c)
+            return out
+
+        games = []
+        for filepath, _ in files:
+            td = elod.load_tournament(filepath, tournament_name)
+            raw_scores = td.scores
+            td.players = resolve(td.players)
+            td.stopped_players = resolve(td.stopped_players)
+            td.absent_players = resolve(td.absent_players)
+            td.scores = {}
+            for raw, sc in raw_scores.items():
+                r = resolve([raw])
+                if r:
+                    td.scores.setdefault(r[0], sc)
+            raw_cut = td.cutoff_scores
+            td.cutoff_scores = {}
+            for raw, sc in raw_cut.items():
+                r = resolve([raw])
+                if r:
+                    td.cutoff_scores.setdefault(r[0], sc)
+            if not is_mundial and td.stopped_players:
+                # Dropout mid-game: rank with the rest by points
+                if td.scores:
+                    merged = td.players + [p for p in td.stopped_players if p not in td.players]
+                    order = {p: i for i, p in enumerate(merged)}
+                    merged.sort(key=lambda p: (-td.scores.get(p, 0), order[p]))
+                    td.players = merged
+                else:
+                    td.players = td.players + [p for p in td.stopped_players
+                                               if p not in td.players]
+                td.stopped_players = []
+            games.append(td)
+
+        if is_mundial:
+            copa_members = set()
+            for td in games:
+                copa_members.update(p for p in td.stopped_players if p not in td.players)
+            for g, td in enumerate(games, 1):
+                stray = [p for p in td.players
+                         if p in copa_members and p not in td.stopped_players]
+                if stray and len(td.stopped_players) >= 2 and td.cutoff_scores:
+                    td.players = [p for p in td.players if p not in stray]
+                    merged = td.stopped_players + stray
+                    order = {p: i for i, p in enumerate(merged)}
+                    merged.sort(key=lambda p: (-td.cutoff_scores.get(p, 0), order[p]))
+                    td.stopped_players = merged
+                    self.absence_log = getattr(self, 'absence_log', [])
+                    for p in stray:
+                        self.absence_log.append((tournament_name, g, p,
+                                                 'moved to Copa FILE group'))
+
+        played_full = set()
+        played_copa = set()
+        for td in games:
+            played_full.update(td.players)
+            played_copa.update(p for p in td.stopped_players if p not in td.players)
+        played_copa -= played_full
+
+        self.absence_log = getattr(self, 'absence_log', [])
+        for g, td in enumerate(games, 1):
+            scoring = set(td.players) | set(td.stopped_players)
+            copa_plays = len([p for p in td.stopped_players if p not in td.players]) >= 2
+            for p in dict.fromkeys(td.absent_players):
+                if p in scoring:
+                    kind = 'duplicate'
+                elif p in played_full:
+                    td.players.append(p)
+                    kind = 'dropout'
+                elif p in played_copa and copa_plays:
+                    td.stopped_players.append(p)
+                    kind = 'dropout (Copa FILE)'
+                elif p in played_copa:
+                    kind = 'Copa FILE not playing this game'
+                else:
+                    kind = 'no-show'
+                self.absence_log.append((tournament_name, g, p, kind))
+        return games
 
     def ranked_players(self) -> List[Tuple[str, Player]]:
         """Non-deceased players sorted by ELO (highest first)."""

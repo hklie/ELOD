@@ -303,6 +303,7 @@ class HtmlReader:
         """
         full_results = []
         stopped_results = []
+        self.absent_names = []
 
         for row in self._rows:
             if not row:
@@ -313,6 +314,7 @@ class HtmlReader:
             total = self._get_total_score(row)
             # 0 points means the player did not show up: not rated
             if total == 0:
+                self.absent_names.append(name)
                 continue
             result = HtmlPlayerResult(name=name, total_score=total)
 

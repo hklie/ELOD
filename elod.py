@@ -244,7 +244,10 @@ class TournamentData:
 
     def __init__(self, name: str, players: List[str], display_name: Optional[str] = None,
                  stopped_players: Optional[List[str]] = None,
-                 label: Optional[str] = None):
+                 label: Optional[str] = None,
+                 absent_players: Optional[List[str]] = None,
+                 scores: Optional[Dict[str, float]] = None,
+                 cutoff_scores: Optional[Dict[str, float]] = None):
         """
         Initialize tournament data.
 
@@ -255,12 +258,21 @@ class TournamentData:
             stopped_players: List of player names who stopped early, ranked by their score at cutoff round
             label: Optional game label within the event (e.g. "Copa Mundial P1"),
                    used to name the progressive column for multi-category sources
+            absent_players: Players listed with 0 points in this game. They are not
+                   rated by default; at tournament level a player who scored in
+                   another game of the same tournament is counted as a dropout
+                   (last place) instead (see generate_progressive)
+            scores: Optional score per player (final score, or cutoff score for
+                   stopped players), used to merge groups
         """
         self.name = name
         self.players = players
         self.display_name = display_name or name
         self.stopped_players = stopped_players or []
         self.label = label
+        self.absent_players = absent_players or []
+        self.scores = scores or {}
+        self.cutoff_scores = cutoff_scores or {}  # score at round 15 (Copa FILE cutoff)
 
     @property
     def all_players(self) -> List[str]:
@@ -472,12 +484,21 @@ class Elod:
         # Extract player names in ranking order (spaces removed for consistency)
         players = [r.name.replace(' ', '') for r in full_rankings]
         stopped_players = [r.name.replace(' ', '') for r in stopped_rankings]
+        # Same name twice (duplicate entry): keep the full-game entry's score
+        scores, cutoff = {}, {}
+        at_cutoff = reader.get_scores_at_round(15)
+        for r in full_rankings + stopped_rankings:
+            scores.setdefault(r.name.replace(' ', ''), r.final_score)
+            cutoff.setdefault(r.name.replace(' ', ''), at_cutoff.get(r.player_id, 0))
 
         return TournamentData(
             name=file_path.name,
             players=players,
             display_name=display_name,
-            stopped_players=stopped_players
+            stopped_players=stopped_players,
+            absent_players=[n.replace(' ', '') for n in reader.get_absent_names()],
+            scores=scores,
+            cutoff_scores=cutoff,
         )
 
     def _load_from_html(self, file_path: Path, display_name: Optional[str] = None) -> TournamentData:
@@ -502,12 +523,17 @@ class Elod:
         # Extract player names in ranking order (spaces removed for consistency)
         players = [r.name.replace(' ', '') for r in full_rankings]
         stopped_players = [r.name.replace(' ', '') for r in stopped_rankings]
+        scores = {}
+        for r in full_rankings + stopped_rankings:
+            scores.setdefault(r.name.replace(' ', ''), r.total_score)
 
         return TournamentData(
             name=file_path.name,
             players=players,
             display_name=display_name,
-            stopped_players=stopped_players
+            stopped_players=stopped_players,
+            absent_players=[n.replace(' ', '') for n in reader.absent_names],
+            scores=scores,
         )
 
     def _load_from_xlsx(self, file_path: Path, etiqueta: Optional[str], game: Optional[str],
@@ -525,6 +551,7 @@ class Elod:
         try:
             reader = XlsxReader(str(file_path))
             rankings = reader.get_rankings(etiqueta, game)
+            absent = reader.get_absent(etiqueta, game)
             label = reader.label(etiqueta, game)
         except XlsxReaderError as e:
             raise ValueError(str(e))
@@ -534,6 +561,7 @@ class Elod:
             players=[r.name.replace(' ', '') for r in rankings],
             display_name=display_name,
             label=label,
+            absent_players=[n.replace(' ', '') for n in absent],
         )
 
     def _load_from_image(self, file_path: Path, display_name: Optional[str] = None) -> TournamentData:
